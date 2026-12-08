@@ -1,0 +1,107 @@
+/*
+ * ============================================================================
+ * مشروع: GPS Debug App (تطبيق اختبار وجلب إحداثيات الموقع الجغرافي)
+ * المستودع: GPS- (pubg737802-blip)
+ * ============================================================================
+ *
+ * 1) الصلاحيات المطلوبة في ملف AndroidManifest.xml (داخل <manifest>):
+ *    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+ *    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+ *
+ * 2) المكتبة المطلوبة في ملف app/build.gradle (داخل dependencies):
+ *    implementation 'com.google.android.gms:play-services-location:21.3.0'
+ *
+ * 3) عناصر الواجهة المطلوبة في ملف res/layout/activity_main.xml:
+ *    - TextView بمعرف: textViewLocation
+ *    - Button بمعرف: buttonGetLocation
+ * ============================================================================
+ */
+
+package com.example.app;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.tasks.OnSuccessListener;
+
+public class MainActivity extends AppCompatActivity {
+
+    private TextView textViewLocation;
+    private Button buttonGetLocation;
+    private FusedLocationProviderClient fusedLocationClient;
+
+    private final ActivityResultLauncher<String[]> locationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                Boolean fineGranted = result.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false);
+                Boolean coarseGranted = result.getOrDefault(Manifest.permission.ACCESS_COARSE_LOCATION, false);
+
+                if (Boolean.TRUE.equals(fineGranted) || Boolean.TRUE.equals(coarseGranted)) {
+                    fetchLastLocation();
+                } else {
+                    textViewLocation.setText("تم رفض صلاحية الوصول إلى الموقع GPS");
+                    Toast.makeText(this, "يرجى منح صلاحية الموقع لاستخدام التطبيق", Toast.LENGTH_SHORT).show();
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        textViewLocation = findViewById(R.id.textViewLocation);
+        buttonGetLocation = findViewById(R.id.buttonGetLocation);
+
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+
+        buttonGetLocation.setOnClickListener(v -> checkPermissionAndGetLocation());
+    }
+
+    private void checkPermissionAndGetLocation() {
+        boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+
+        if (hasFine || hasCoarse) {
+            fetchLastLocation();
+        } else {
+            locationPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    private void fetchLastLocation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        fusedLocationClient.getLastLocation().addOnSuccessListener(this, new OnSuccessListener<Location>() {
+            @Override
+            public void onSuccess(Location location) {
+                if (location != null) {
+                    String resultText = "تم تحديد الموقع بنجاح:\n\n"
+                            + "خط العرض (Latitude): " + location.getLatitude() + "\n"
+                            + "خط الطول (Longitude): " + location.getLongitude();
+                    textViewLocation.setText(resultText);
+                } else {
+                    textViewLocation.setText("تعذر جلب الموقع الحالي.\nتأكد من تفعيل الـ GPS في الهاتف وحاول مجدداً.");
+                }
+            }
+        });
+    }
+}
